@@ -4,7 +4,7 @@
 #include <Update.h>
 #include "secrets.h"
 
-static const char* FW_VERSION = "0.1.2";
+static const char* FW_VERSION = "0.1.3";
 static const char* HOSTNAME = "dan-esp32";
 
 WebServer server(80);
@@ -64,6 +64,15 @@ void handleUpdateDone() {
   }
 }
 
+void handleReboot() {
+  if (!server.authenticate("bagel", OTA_PASSWORD)) {
+    return server.requestAuthentication();
+  }
+  server.send(200, "text/plain", "OK rebooting\n");
+  delay(250);
+  ESP.restart();
+}
+
 void setup() {
   Serial.begin(115200);
   delay(500);
@@ -89,6 +98,7 @@ void setup() {
 
   server.on("/", HTTP_GET, handleRoot);
   server.on("/update", HTTP_POST, handleUpdateDone, handleUpdateUpload);
+  server.on("/reboot", HTTP_POST, handleReboot);
   server.begin();
   Serial.println("HTTP server started");
 }
@@ -102,6 +112,13 @@ void loop() {
     lastBeat = millis();
     Serial.printf("alive fw=%s ip=%s rssi=%d\n",
                   FW_VERSION, WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  }
+
+  // Scheduled reboot after 24 hours of uptime.
+  if (millis() >= 24UL * 60UL * 60UL * 1000UL) {
+    Serial.println("24h uptime reached, rebooting");
+    delay(100);
+    ESP.restart();
   }
 
   if (WiFi.status() != WL_CONNECTED) {

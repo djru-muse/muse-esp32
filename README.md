@@ -5,6 +5,8 @@ ESP32-C3 firmware for Dan's headless office device (`dan-esp32`).
 - WiFi station mode, hostname `dan-esp32`
 - `GET /` — plain-text status: firmware version, IP, uptime
 - `POST /update` — HTTP OTA firmware upload, Basic auth (user `bagel`, password from `secrets.h`)
+- `POST /reboot` — authenticated reboot (same Basic auth)
+- Automatic reboot after 24 hours of uptime
 - ArduinoOTA also enabled as a LAN fallback
 
 ## Build
