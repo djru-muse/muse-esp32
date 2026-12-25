@@ -4,15 +4,50 @@
 #include <Update.h>
 #include "secrets.h"
 
-static const char* FW_VERSION = "0.1.3";
+static const char* FW_VERSION = "0.1.4";
 static const char* HOSTNAME = "dan-esp32";
 
 WebServer server(80);
+
+// Onboard blue LED (ESP32-C3 dev boards: GPIO8, active low).
+static const int LED_PIN = 8;
+static const bool LED_ACTIVE_LOW = true;
+
+static uint32_t ledOffAt = 0;
+static int ledBlinksLeft = 0;
+static uint32_t ledNextToggle = 0;
+static bool ledOn = false;
+
+static void ledWrite(bool on) {
+  ledOn = on;
+  digitalWrite(LED_PIN, (on != LED_ACTIVE_LOW) ? HIGH : LOW);
+}
+
+// Non-blocking blink: n pulses of 90ms on / 90ms off.
+static void ledBlink(int n) {
+  ledBlinksLeft = n;
+  ledWrite(true);
+  ledNextToggle = millis() + 90;
+}
+
+static void ledService() {
+  if (ledBlinksLeft <= 0) return;
+  if ((int32_t)(millis() - ledNextToggle) < 0) return;
+  if (ledOn) {
+    ledWrite(false);
+    ledBlinksLeft--;
+    ledNextToggle = millis() + 90;
+  } else if (ledBlinksLeft > 0) {
+    ledWrite(true);
+    ledNextToggle = millis() + 90;
+  }
+}
 
 static bool updateOk = false;
 static String updateErr;
 
 void handleRoot() {
+  ledBlink(1);
   String body = "dan-esp32 fw=";
   body += FW_VERSION;
   body += " ip=";
@@ -52,6 +87,7 @@ void handleUpdateUpload() {
 }
 
 void handleUpdateDone() {
+  ledBlink(3);
   if (!server.authenticate("bagel", OTA_PASSWORD)) {
     return server.requestAuthentication();
   }
@@ -65,6 +101,7 @@ void handleUpdateDone() {
 }
 
 void handleReboot() {
+  ledBlink(3);
   if (!server.authenticate("bagel", OTA_PASSWORD)) {
     return server.requestAuthentication();
   }
@@ -74,6 +111,8 @@ void handleReboot() {
 }
 
 void setup() {
+  pinMode(LED_PIN, OUTPUT);
+  ledWrite(false);
   Serial.begin(115200);
   delay(500);
   Serial.printf("\n%s fw=%s booting\n", HOSTNAME, FW_VERSION);
@@ -106,10 +145,12 @@ void setup() {
 void loop() {
   ArduinoOTA.handle();
   server.handleClient();
+  ledService();
 
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat >= 5000) {
     lastBeat = millis();
+    ledBlink(1);
     Serial.printf("alive fw=%s ip=%s rssi=%d\n",
                   FW_VERSION, WiFi.localIP().toString().c_str(), WiFi.RSSI());
   }
