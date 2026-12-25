@@ -1,0 +1,4 @@
+#pragma once
+#define WIFI_SSID "your-ssid"
+#define WIFI_PASSWORD "your-wifi-password"
+#define OTA_PASSWORD "your-ota-password"
